@@ -9,6 +9,7 @@ export type PlayerRow = {
 
 export type MatchRow = {
   tournament_id: string;
+  date: string;
   match_type: string;
   team1_player1_id: number;
   team1_player2_id: number;
@@ -64,10 +65,8 @@ type PlayerAgg = {
   h2hMap: Map<string, { wins: number; losses: number; marginSum: number; marginCount: number }>;
 };
 
-async function getTournaments(year: string | null) {
-  return (year && year !== 'all')
-    ? await sql`SELECT id, date FROM team_tournaments WHERE is_finalized = true AND date LIKE ${year + '%'}`
-    : await sql`SELECT id, date FROM team_tournaments WHERE is_finalized = true`;
+function yearPattern(year: string | null): string {
+  return year && year !== 'all' ? `${year}%` : '%';
 }
 
 /**
@@ -76,14 +75,10 @@ async function getTournaments(year: string | null) {
  * to compute partner/opponents, but skips aggregation for everyone else).
  */
 function aggregate(
-  tournaments: any[],
   allPlayers: PlayerRow[],
   allMatches: MatchRow[],
   targetName?: string,
 ): PlayerFull[] {
-  const tournamentDateMap = new Map<string, string>();
-  for (const t of tournaments) tournamentDateMap.set(t.id, t.date);
-
   const playerLookup = new Map<string, Map<string, string>>();
   for (const p of allPlayers) {
     let m = playerLookup.get(p.tournament_id);
@@ -149,7 +144,7 @@ function aggregate(
   for (const match of allMatches) {
     const lookup = playerLookup.get(match.tournament_id);
     if (!lookup) continue;
-    const date = tournamentDateMap.get(match.tournament_id) || '';
+    const date = match.date;
 
     const t1p1 = lookup.get(`1_${match.team1_player1_id}`);
     const t1p2 = lookup.get(`1_${match.team1_player2_id}`);
@@ -224,19 +219,20 @@ function aggregate(
  * by aggregating wins/losses directly while scanning matches once.
  */
 export async function getPlayerSummaries(year: string | null): Promise<PlayerSummary[]> {
-  const tournaments = await getTournaments(year);
-  if (tournaments.length === 0) return [];
-  const tournamentIds = tournaments.map((t: any) => t.id);
+  const datePattern = yearPattern(year);
 
   const [allPlayers, allMatches] = await Promise.all([
-    sql`SELECT tournament_id, id, name, team_number
-        FROM team_players
-        WHERE tournament_id = ANY(${tournamentIds})` as Promise<PlayerRow[]>,
-    sql`SELECT tournament_id,
-               team1_player1_id, team1_player2_id, team2_player1_id, team2_player2_id,
-               set1_winner, set2_winner
-        FROM team_matches
-        WHERE tournament_id = ANY(${tournamentIds}) AND completed = true`,
+    sql`SELECT p.tournament_id, p.id, p.name, p.team_number
+        FROM team_players p
+        JOIN team_tournaments t ON t.id = p.tournament_id
+        WHERE t.is_finalized = true AND t.date LIKE ${datePattern}` as Promise<PlayerRow[]>,
+    sql`SELECT m.tournament_id,
+               m.team1_player1_id, m.team1_player2_id, m.team2_player1_id, m.team2_player2_id,
+               m.set1_winner, m.set2_winner
+        FROM team_matches m
+        JOIN team_tournaments t ON t.id = m.tournament_id
+        WHERE t.is_finalized = true AND t.date LIKE ${datePattern} AND m.completed = true
+        ORDER BY t.date DESC, m.tournament_id, m.id`,
   ]);
 
   const playerLookup = new Map<string, Map<string, string>>();
@@ -294,36 +290,24 @@ export async function getPlayerSummaries(year: string | null): Promise<PlayerSum
  * Full details + head-to-head for a single player. Restricts the match scan to
  * tournaments where the player actually appears.
  */
-export async function getPlayerDetails(year: string | null, name: string): Promise<PlayerFull | null> {
-  const tournaments = await getTournaments(year);
-  if (tournaments.length === 0) return null;
-  const tournamentIds = tournaments.map((t: any) => t.id);
-
-  // Only tournaments that include this player.
-  const playerTournaments = await sql`
-    SELECT DISTINCT tournament_id
-    FROM team_players
-    WHERE name = ${name} AND tournament_id = ANY(${tournamentIds})
-  ` as Array<{ tournament_id: string }>;
-
-  if (playerTournaments.length === 0) {
-    return { name, wins: 0, losses: 0, winRate: '0.0', details: [], headToHead: [] };
-  }
-  const scopedIds = playerTournaments.map((t) => t.tournament_id);
-  const scopedTournaments = (tournaments as any[]).filter((t) => scopedIds.includes(t.id));
+export async function getPlayerDetails(year: string | null, name: string): Promise<PlayerFull> {
+  const datePattern = yearPattern(year);
 
   const [allPlayers, allMatches] = await Promise.all([
     sql`SELECT tournament_id, id, name, team_number
         FROM team_players
-        WHERE tournament_id = ANY(${scopedIds})` as Promise<PlayerRow[]>,
-    sql`SELECT tournament_id, match_type,
-               team1_player1_id, team1_player2_id, team2_player1_id, team2_player2_id,
-               set1_team1_score, set1_team2_score, set1_winner,
-               set2_team1_score, set2_team2_score, set2_winner
-        FROM team_matches
-        WHERE tournament_id = ANY(${scopedIds}) AND completed = true` as Promise<MatchRow[]>,
+        WHERE tournament_id IN (SELECT tournament_id FROM team_players WHERE name = ${name})` as Promise<PlayerRow[]>,
+    sql`SELECT m.tournament_id, t.date, m.match_type,
+               m.team1_player1_id, m.team1_player2_id, m.team2_player1_id, m.team2_player2_id,
+               m.set1_team1_score, m.set1_team2_score, m.set1_winner,
+               m.set2_team1_score, m.set2_team2_score, m.set2_winner
+        FROM team_matches m
+        JOIN team_tournaments t ON t.id = m.tournament_id
+        WHERE t.is_finalized = true AND t.date LIKE ${datePattern} AND m.completed = true
+          AND m.tournament_id IN (SELECT tournament_id FROM team_players WHERE name = ${name})
+        ORDER BY t.date DESC, m.tournament_id, m.id` as Promise<MatchRow[]>,
   ]);
 
-  const result = aggregate(scopedTournaments, allPlayers, allMatches, name);
+  const result = aggregate(allPlayers, allMatches, name);
   return result[0] || { name, wins: 0, losses: 0, winRate: '0.0', details: [], headToHead: [] };
 }

@@ -11,13 +11,6 @@ export async function GET(
     const year = request.nextUrl.searchParams.get('year');
     const player = await getPlayerDetails(year, decoded);
 
-    if (!player) {
-      return NextResponse.json(
-        { name: decoded, wins: 0, losses: 0, winRate: '0.0', details: [], headToHead: [] },
-        { headers: { 'Cache-Control': 's-maxage=60, stale-while-revalidate=300' } }
-      );
-    }
-
     return NextResponse.json(player, {
       headers: { 'Cache-Control': 's-maxage=60, stale-while-revalidate=300' },
     });

@@ -10,10 +10,20 @@ export const sql = databaseUrl ? neon(databaseUrl) : (async () => { throw new Er
 
 let schemaReady: Promise<void> | null = null;
 
-export function ensureSchema(): Promise<void> {
-  if (schemaReady) return schemaReady;
-  schemaReady = (async () => {
-    await sql`create table if not exists team_tournaments (
+async function initSchema(): Promise<void> {
+  // One cheap lookup when the schema is already in place. The last index created
+  // below doubles as the "everything exists" marker, so keep it last.
+  const [state] = await sql`
+    select to_regclass('idx_team_matches_completed') is not null
+      and exists (
+        select 1 from information_schema.columns
+        where table_name = 'team_tournaments' and column_name = 'format'
+      ) as ready
+  `;
+  if (state.ready) return;
+
+  await sql.transaction([
+    sql`create table if not exists team_tournaments (
       id text primary key,
       access_code text not null,
       date text not null,
@@ -27,16 +37,12 @@ export function ensureSchema(): Promise<void> {
       is_finalized boolean not null default false,
       created_at timestamptz not null default now(),
       format text not null default '6v6'
-    )`;
+    )`,
 
     // Backfill format for DBs created before this column existed
-    try {
-      await sql`alter table team_tournaments add column if not exists format text not null default '6v6'`;
-    } catch {
-      // ignore if alter unsupported / already present
-    }
+    sql`alter table team_tournaments add column if not exists format text not null default '6v6'`,
 
-    await sql`create table if not exists team_players (
+    sql`create table if not exists team_players (
       tournament_id text not null,
       id int not null,
       name text not null,
@@ -44,9 +50,9 @@ export function ensureSchema(): Promise<void> {
       team_number int not null,
       primary key (tournament_id, team_number, id),
       foreign key (tournament_id) references team_tournaments(id) on delete cascade
-    )`;
+    )`,
 
-    await sql`create table if not exists team_matches (
+    sql`create table if not exists team_matches (
       tournament_id text not null,
       id int not null,
       match_type text not null,
@@ -64,21 +70,27 @@ export function ensureSchema(): Promise<void> {
       match_winner int,
       primary key (tournament_id, id),
       foreign key (tournament_id) references team_tournaments(id) on delete cascade
-    )`;
+    )`,
 
-    // Add performance indexes
-    try {
-      await sql`create index if not exists idx_team_tournaments_code on team_tournaments(access_code)`;
-      await sql`create index if not exists idx_team_tournaments_finalized_date on team_tournaments(is_finalized, date)`;
-      await sql`create index if not exists idx_team_players_tournament on team_players(tournament_id)`;
-      await sql`create index if not exists idx_team_players_name on team_players(name)`;
-      await sql`create index if not exists idx_team_matches_tournament on team_matches(tournament_id)`;
-      await sql`create index if not exists idx_team_matches_type on team_matches(tournament_id, match_type)`;
-      await sql`create index if not exists idx_team_matches_completed on team_matches(tournament_id, completed)`;
-    } catch (e) {
-      // Indexes might already exist, ignore error
-    }
-  })();
+    // Performance indexes
+    sql`create index if not exists idx_team_tournaments_code on team_tournaments(access_code)`,
+    sql`create index if not exists idx_team_tournaments_finalized_date on team_tournaments(is_finalized, date)`,
+    sql`create index if not exists idx_team_players_tournament on team_players(tournament_id)`,
+    sql`create index if not exists idx_team_players_name on team_players(name)`,
+    sql`create index if not exists idx_team_matches_tournament on team_matches(tournament_id)`,
+    sql`create index if not exists idx_team_matches_type on team_matches(tournament_id, match_type)`,
+    sql`create index if not exists idx_team_matches_completed on team_matches(tournament_id, completed)`,
+  ]);
+}
+
+export function ensureSchema(): Promise<void> {
+  if (!schemaReady) {
+    schemaReady = initSchema().catch((error) => {
+      // Let the next request retry instead of failing until the instance restarts
+      schemaReady = null;
+      throw error;
+    });
+  }
   return schemaReady;
 }
 

@@ -15,33 +15,36 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get tournaments filtered by year
-    const tournaments = (year && year !== 'all')
-      ? await sql`SELECT id, date FROM team_tournaments WHERE is_finalized = true AND date LIKE ${year + '%'}`
-      : await sql`SELECT id, date FROM team_tournaments WHERE is_finalized = true`;
+    const datePattern = year && year !== 'all' ? `${year}%` : '%';
 
-    if (tournaments.length === 0) {
-      return NextResponse.json({
-        player1,
-        player2,
-        wins: 0,
-        losses: 0,
-        winRate: '0.0',
-        matches: []
-      });
-    }
-
-    const tournamentIds = tournaments.map((t: any) => t.id);
-    
-    // Fetch all data in bulk
+    // Only tournaments where both players were on the same team
     const [allPlayers, allMatches] = await Promise.all([
-      sql`SELECT * FROM team_players WHERE tournament_id = ANY(${tournamentIds}) AND (name = ${player1} OR name = ${player2})`,
-      sql`SELECT * FROM team_matches WHERE tournament_id = ANY(${tournamentIds}) AND completed = true`
+      sql`
+        SELECT tournament_id, id, name, team_number
+        FROM team_players
+        WHERE tournament_id IN (
+          SELECT a.tournament_id
+          FROM team_players a
+          JOIN team_players b ON b.tournament_id = a.tournament_id AND b.team_number = a.team_number
+          WHERE a.name = ${player1} AND b.name = ${player2}
+        )
+      `,
+      sql`
+        SELECT m.*, t.date
+        FROM team_matches m
+        JOIN team_tournaments t ON t.id = m.tournament_id
+        WHERE t.is_finalized = true
+          AND t.date LIKE ${datePattern}
+          AND m.completed = true
+          AND m.tournament_id IN (
+            SELECT a.tournament_id
+            FROM team_players a
+            JOIN team_players b ON b.tournament_id = a.tournament_id AND b.team_number = a.team_number
+            WHERE a.name = ${player1} AND b.name = ${player2}
+          )
+        ORDER BY t.date DESC, m.tournament_id, m.id
+      `
     ]);
-
-    // Create lookup maps
-    const tournamentDateMap: { [id: string]: string } = {};
-    tournaments.forEach((t: any) => { tournamentDateMap[t.id] = t.date; });
 
     const playersByTournament: { [tid: string]: any[] } = {};
     allPlayers.forEach((p: any) => {
@@ -53,17 +56,8 @@ export async function GET(request: NextRequest) {
     let losses = 0;
     const matchDetails: any[] = [];
 
-    // Get all players for opponent lookups
-    const allTournamentPlayers = await sql`SELECT * FROM team_players WHERE tournament_id = ANY(${tournamentIds})`;
-    const allPlayersByTournament: { [tid: string]: any[] } = {};
-    allTournamentPlayers.forEach((p: any) => {
-      if (!allPlayersByTournament[p.tournament_id]) allPlayersByTournament[p.tournament_id] = [];
-      allPlayersByTournament[p.tournament_id].push(p);
-    });
-
     allMatches.forEach((match: any) => {
       const players = playersByTournament[match.tournament_id] || [];
-      const allPlayers = allPlayersByTournament[match.tournament_id] || [];
       
       const p1 = players.find((p: any) => p.name === player1);
       const p2 = players.find((p: any) => p.name === player2);
@@ -87,8 +81,8 @@ export async function GET(request: NextRequest) {
       const opp1Id = isTeam1 ? match.team2_player1_id : match.team1_player1_id;
       const opp2Id = isTeam1 ? match.team2_player2_id : match.team1_player2_id;
       
-      const opp1 = allPlayers.find((p: any) => p.id === opp1Id && p.team_number === oppTeam);
-      const opp2 = allPlayers.find((p: any) => p.id === opp2Id && p.team_number === oppTeam);
+      const opp1 = players.find((p: any) => p.id === opp1Id && p.team_number === oppTeam);
+      const opp2 = players.find((p: any) => p.id === opp2Id && p.team_number === oppTeam);
       const oppNames = [opp1?.name || '?', opp2?.name || '?'].sort().join(' / ');
 
       // Count Set 1 separately
@@ -102,7 +96,7 @@ export async function GET(request: NextRequest) {
           matchType: match.match_type,
           opponents: oppNames,
           score: `${match.set1_team1_score}-${match.set1_team2_score}`,
-          date: tournamentDateMap[match.tournament_id],
+          date: match.date,
           setNumber: 1
         });
       }
@@ -118,7 +112,7 @@ export async function GET(request: NextRequest) {
           matchType: match.match_type,
           opponents: oppNames,
           score: `${match.set2_team1_score}-${match.set2_team2_score}`,
-          date: tournamentDateMap[match.tournament_id],
+          date: match.date,
           setNumber: 2
         });
       }

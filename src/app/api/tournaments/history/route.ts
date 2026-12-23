@@ -10,15 +10,7 @@ export async function GET(request: NextRequest) {
     const format: TournamentFormat | 'all' =
       formatParam === '8v8' ? '8v8' : formatParam === '6v6' ? '6v6' : 'all';
 
-    const tournaments = await getTournamentHistory();
-
-    const filteredTournaments = tournaments.filter((t) => {
-      if (year && year !== 'all' && !t.date.startsWith(year)) return false;
-      if (format !== 'all' && t.format !== format) return false;
-      return true;
-    });
-
-    return NextResponse.json(filteredTournaments);
+    return NextResponse.json(await getTournamentHistory(year, format));
   } catch (error: any) {
     console.error('Error fetching tournament history:', error);
     return NextResponse.json(
