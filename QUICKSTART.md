@@ -77,7 +77,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 The app is a Progressive Web App (PWA):
 - Install on your phone as a native app
-- Works offline once loaded
+- Needs an internet connection to load and save scores
 - Optimized for mobile devices
 
 ## 🔧 Development Commands

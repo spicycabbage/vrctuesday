@@ -34,7 +34,7 @@ A mobile-first Progressive Web App (PWA) for team-based badminton tournaments. B
 ### 📱 Mobile-Optimized PWA
 - **iPhone Optimized**: Perfect display on mobile devices
 - **Responsive Design**: Scales beautifully across all screen sizes
-- **Offline Capable**: PWA functionality for scoring without internet
+- **Installable**: Can be added to the home screen (needs an internet connection to use)
 - **Add to Home Screen**: Install as native app experience
 
 ## 🚀 Tech Stack
@@ -43,7 +43,7 @@ A mobile-first Progressive Web App (PWA) for team-based badminton tournaments. B
 - **Language**: TypeScript for type safety
 - **Styling**: Tailwind CSS with mobile-first approach
 - **Database**: Neon PostgreSQL (serverless)
-- **PWA**: next-pwa for offline functionality
+- **PWA**: Web app manifest for home screen install
 - **Icons**: Heroicons for consistent UI
 
 ## 🛠 Development
