@@ -1,6 +1,8 @@
 'use client';
 
-import { Tournament, setsPerMatch } from '@/lib/gameLogic';
+import { useState } from 'react';
+import { PlayerGender, TeamPlayer, Tournament, setsPerMatch } from '@/lib/gameLogic';
+import PlayerStatsDialog from '@/components/PlayerStatsDialog';
 
 interface ResultsTabProps {
   tournament: Tournament;
@@ -9,15 +11,38 @@ interface ResultsTabProps {
 export default function ResultsTab({ tournament }: ResultsTabProps) {
   const singleSet = setsPerMatch(tournament.format) === 1;
   const scoreLabel = singleSet ? 'Score' : 'Set 1';
+  const [selectedPlayer, setSelectedPlayer] = useState<TeamPlayer | null>(null);
 
-  const getPlayerName = (teamNumber: 1 | 2, playerId: number): string => {
+  const renderPlayer = (teamNumber: 1 | 2, playerId: number) => {
     const players = teamNumber === 1 ? tournament.team1Players : tournament.team2Players;
     const player = players.find((p) => p.id === playerId);
-    return player?.name || '?';
+    if (!player) return '?';
+
+    return (
+      <button
+        type="button"
+        onClick={() => setSelectedPlayer(player)}
+        aria-haspopup="dialog"
+        className="py-1 text-blue-800 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-800"
+      >
+        {player.name}
+      </button>
+    );
   };
+
+  const renderRoster = (players: TeamPlayer[], gender: PlayerGender) =>
+    players
+      .filter((p) => p.gender === gender)
+      .map((p) => (
+        <p key={p.id} className="text-gray-700">
+          • {renderPlayer(p.teamNumber, p.id)}
+        </p>
+      ));
 
   return (
     <div className="space-y-6 max-w-full">
+      <p className="text-xs text-gray-500">Tap a player to see their matches and record.</p>
+
       <div className="space-y-4">
         {tournament.matches.map((match, index) => (
           <div key={match.id} className="bg-gray-50 rounded-lg p-4">
@@ -34,8 +59,7 @@ export default function ResultsTab({ tournament }: ResultsTabProps) {
 
               <div className="flex items-center gap-1 p-2 bg-blue-50 rounded">
                 <span className="text-sm flex-1 min-w-0 truncate">
-                  {getPlayerName(1, match.team1Player1Id)} /{' '}
-                  {getPlayerName(1, match.team1Player2Id)}
+                  {renderPlayer(1, match.team1Player1Id)} / {renderPlayer(1, match.team1Player2Id)}
                 </span>
                 <div
                   className={`w-12 text-center font-bold text-base rounded flex-shrink-0 ${
@@ -57,8 +81,7 @@ export default function ResultsTab({ tournament }: ResultsTabProps) {
 
               <div className="flex items-center gap-1 p-2 bg-red-50 rounded">
                 <span className="text-sm flex-1 min-w-0 truncate">
-                  {getPlayerName(2, match.team2Player1Id)} /{' '}
-                  {getPlayerName(2, match.team2Player2Id)}
+                  {renderPlayer(2, match.team2Player1Id)} / {renderPlayer(2, match.team2Player2Id)}
                 </span>
                 <div
                   className={`w-12 text-center font-bold text-base rounded flex-shrink-0 ${
@@ -89,21 +112,9 @@ export default function ResultsTab({ tournament }: ResultsTabProps) {
             <p className="font-bold text-gray-800 mb-2">{tournament.team1Name}</p>
             <div className="text-sm space-y-1">
               <p className="text-xs font-semibold text-gray-600">Women:</p>
-              {tournament.team1Players
-                .filter((p) => p.gender === 'W')
-                .map((p) => (
-                  <p key={p.id} className="text-gray-700">
-                    • {p.name}
-                  </p>
-                ))}
+              {renderRoster(tournament.team1Players, 'W')}
               <p className="text-xs font-semibold text-gray-600 mt-2">Men:</p>
-              {tournament.team1Players
-                .filter((p) => p.gender === 'M')
-                .map((p) => (
-                  <p key={p.id} className="text-gray-700">
-                    • {p.name}
-                  </p>
-                ))}
+              {renderRoster(tournament.team1Players, 'M')}
             </div>
           </div>
 
@@ -111,25 +122,21 @@ export default function ResultsTab({ tournament }: ResultsTabProps) {
             <p className="font-bold text-gray-800 mb-2">{tournament.team2Name}</p>
             <div className="text-sm space-y-1">
               <p className="text-xs font-semibold text-gray-600">Women:</p>
-              {tournament.team2Players
-                .filter((p) => p.gender === 'W')
-                .map((p) => (
-                  <p key={p.id} className="text-gray-700">
-                    • {p.name}
-                  </p>
-                ))}
+              {renderRoster(tournament.team2Players, 'W')}
               <p className="text-xs font-semibold text-gray-600 mt-2">Men:</p>
-              {tournament.team2Players
-                .filter((p) => p.gender === 'M')
-                .map((p) => (
-                  <p key={p.id} className="text-gray-700">
-                    • {p.name}
-                  </p>
-                ))}
+              {renderRoster(tournament.team2Players, 'M')}
             </div>
           </div>
         </div>
       </div>
+
+      {selectedPlayer && (
+        <PlayerStatsDialog
+          tournament={tournament}
+          player={selectedPlayer}
+          onClose={() => setSelectedPlayer(null)}
+        />
+      )}
     </div>
   );
 }
