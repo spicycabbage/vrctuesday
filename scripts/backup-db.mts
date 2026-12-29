@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { neon } from '@neondatabase/serverless';
+import postgres from 'postgres';
 
 function loadEnvLocal() {
   const p = path.join(process.cwd(), '.env.local');
@@ -29,13 +29,13 @@ function loadEnvLocal() {
 
 loadEnvLocal();
 
-const databaseUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
-  console.error('DATABASE_URL / NEON_DATABASE_URL not set');
+  console.error('DATABASE_URL not set');
   process.exit(1);
 }
 
-const sql = neon(databaseUrl);
+const sql = postgres(databaseUrl, { max: 1, ssl: 'require' });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outDir = path.join(process.cwd(), 'backups');
 const outFile = path.join(outDir, `vrctuesday-${stamp}.json`);
@@ -66,3 +66,4 @@ await writeFile(outFile, JSON.stringify(payload, null, 2), 'utf8');
 
 console.log(`Backup written: ${outFile}`);
 console.log(payload.counts);
+await sql.end();

@@ -42,7 +42,7 @@ A mobile-first Progressive Web App (PWA) for team-based badminton tournaments. B
 - **Framework**: Next.js 16 with App Router
 - **Language**: TypeScript for type safety
 - **Styling**: Tailwind CSS with mobile-first approach
-- **Database**: Neon PostgreSQL (serverless)
+- **Database**: Supabase PostgreSQL
 - **PWA**: Web app manifest for home screen install
 - **Icons**: Heroicons for consistent UI
 
@@ -51,7 +51,7 @@ A mobile-first Progressive Web App (PWA) for team-based badminton tournaments. B
 ### Prerequisites
 - Node.js 18+
 - npm or yarn
-- Neon PostgreSQL database (or compatible PostgreSQL)
+- Supabase PostgreSQL database
 
 ### Installation
 
@@ -83,8 +83,7 @@ npm run dev
 Create a `.env.local` file with a **NEW** database connection:
 
 ```env
-DATABASE_URL=your_new_vrc_tuesday_database_url
-NEON_DATABASE_URL=your_new_vrc_tuesday_database_url
+DATABASE_URL=your_supabase_session_pooler_url
 ```
 
 The app uses different table names (`team_tournaments`, `team_players`, `team_matches`) than the original app, and they will be created automatically on first API call.

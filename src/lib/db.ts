@@ -1,12 +1,65 @@
-import { neon } from '@neondatabase/serverless';
+import postgres from 'postgres';
 
-const databaseUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
   // We intentionally don't throw at import-time to avoid build breaks without envs
   // API routes will error if this is missing when called.
 }
 
-export const sql = databaseUrl ? neon(databaseUrl) : (async () => { throw new Error('DATABASE_URL not set'); }) as any;
+const useTransactionPooler = Boolean(databaseUrl && /:6543(?:\/|$|\?)/.test(databaseUrl));
+
+// One connection per serverless instance. Transaction pooler cannot use prepared statements.
+const client = databaseUrl
+  ? postgres(databaseUrl, { max: 1, prepare: !useTransactionPooler, ssl: 'require' })
+  : null;
+
+type PendingQuery = Promise<any> & {
+  strings: TemplateStringsArray;
+  values: unknown[];
+};
+
+function missingUrl(): Promise<never> {
+  return Promise.reject(new Error('DATABASE_URL not set'));
+}
+
+// Queries stay idle until awaited, so a transaction can run them on its own connection.
+function pending(strings: TemplateStringsArray, values: unknown[]): PendingQuery {
+  let started: Promise<any> | null = null;
+  const run = () => {
+    if (!client) return missingUrl();
+    if (!started) started = client(strings, ...(values as any[]));
+    return started;
+  };
+
+  return {
+    strings,
+    values,
+    then: (resolve, reject) => run().then(resolve, reject),
+    catch: (reject) => run().catch(reject),
+    finally: (onFinally) => run().finally(onFinally),
+  } as PendingQuery;
+}
+
+type Sql = {
+  (strings: TemplateStringsArray, ...values: unknown[]): PendingQuery;
+  transaction: (queries: PendingQuery[]) => Promise<any[]>;
+};
+
+export const sql: Sql = Object.assign(
+  (strings: TemplateStringsArray, ...values: unknown[]) => pending(strings, values),
+  {
+    async transaction(queries: PendingQuery[]) {
+      if (!client) return missingUrl();
+      return client.begin(async (tx) => {
+        const results = [];
+        for (const query of queries) {
+          results.push(await tx(query.strings, ...(query.values as any[])));
+        }
+        return results;
+      });
+    },
+  }
+);
 
 let schemaReady: Promise<void> | null = null;
 

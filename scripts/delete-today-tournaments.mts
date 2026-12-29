@@ -22,9 +22,9 @@ function loadEnvLocal() {
 }
 
 loadEnvLocal();
-const url = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+const url = process.env.DATABASE_URL;
 if (!url) {
-  console.error('No DATABASE_URL or NEON_DATABASE_URL in .env.local');
+  console.error('No DATABASE_URL in .env.local');
   process.exit(1);
 }
 
@@ -40,8 +40,8 @@ if (explicitDate && !/^\d{4}-\d{2}-\d{2}$/.test(explicitDate)) {
   process.exit(1);
 }
 
-const { neon } = await import('@neondatabase/serverless');
-const sql = neon(url);
+const { default: postgres } = await import('postgres');
+const sql = postgres(url, { max: 1, ssl: 'require' });
 
 type Row = { id: string; date: string; team1_name: string; team2_name: string };
 
@@ -96,3 +96,4 @@ for (const r of rows) {
 const ids = rows.map((r) => r.id);
 await sql`delete from team_tournaments where id = ANY(${ids})`;
 console.log('Done.');
+await sql.end();

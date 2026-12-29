@@ -6,7 +6,7 @@ export async function GET() {
     await ensureSchema();
 
     // Year filter uses the PST calendar `date` text field, not UTC created_at
-    const rows = await sql<{ year: string }[]>`
+    const rows = await sql`
       SELECT DISTINCT left(date, 4) as year
       FROM team_tournaments
       WHERE is_finalized = true
