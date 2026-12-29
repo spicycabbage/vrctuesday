@@ -18,8 +18,8 @@ d:\cursor\fribadminton-teams\
 **DO NOT use the same database as your original fribadminton app.** The two apps have completely different data structures and must be isolated.
 
 **Steps:**
-1. Create a **NEW** Neon database specifically for VRC Tuesday
-2. Get the connection string for your new database
+1. Create a **NEW** Supabase project specifically for VRC Tuesday
+2. Get the session pooler connection string for your new database
 3. Create `.env.local` in the project root:
 
 ```bash
@@ -28,8 +28,7 @@ cd d:\cursor\fribadminton-teams
 
 Create `.env.local` with your **NEW** database URL:
 ```env
-DATABASE_URL=your_new_vrc_tuesday_database_url
-NEON_DATABASE_URL=your_new_vrc_tuesday_database_url
+DATABASE_URL=your_supabase_session_pooler_url
 ```
 
 The required tables (`team_tournaments`, `team_players`, `team_matches`) will be created automatically.
@@ -148,7 +147,7 @@ npm run lint
 
 ### Database Connection Issues
 - Make sure `.env.local` exists with valid DATABASE_URL
-- Check Neon database is accessible
+- Check the Supabase database is accessible
 - Tables will be created automatically on first API call
 
 ### Build Errors
@@ -158,7 +157,7 @@ npm run lint
 
 ## 📞 Next Steps
 
-1. Set up your Neon database
+1. Set up your Supabase database
 2. Add `.env.local` with database URL
 3. Run `npm run dev`
 4. Test creating a tournament

@@ -81,17 +81,16 @@ Your new team-based badminton tournament app **"VRC Tuesday"** has been fully se
 - Original app: `tournaments`, `players`, `matches` tables (individual-based)
 - VRC Tuesday: `team_tournaments`, `team_players`, `team_matches` tables (team-based)
 
-**Create a NEW Neon database** for VRC Tuesday, then:
+**Create a NEW Supabase project** for VRC Tuesday, then:
 
 ```bash
 cd d:\cursor\fribadminton-teams
 notepad .env.local
 ```
 
-Add your **NEW** Neon database URL:
+Add your **NEW** Supabase session pooler URL:
 ```env
-DATABASE_URL=your_new_vrc_tuesday_database_url_here
-NEON_DATABASE_URL=your_new_vrc_tuesday_database_url_here
+DATABASE_URL=your_supabase_session_pooler_url_here
 ```
 
 The schema will be created automatically on first use.

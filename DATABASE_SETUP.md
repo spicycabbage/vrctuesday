@@ -15,10 +15,10 @@ The two apps have completely different data models:
 
 ### 1. Create a New Database
 
-Create a **NEW** Neon PostgreSQL database specifically for VRC Tuesday:
-- Go to https://console.neon.tech
-- Create a new project (e.g., "vrc-tuesday")
-- Copy the connection string
+Create a **NEW** Supabase project specifically for VRC Tuesday:
+- Go to https://supabase.com/dashboard
+- Create a new project (e.g., "vrctuesday")
+- Copy the session pooler connection string
 
 ### 2. Configure Environment
 
@@ -32,8 +32,7 @@ notepad .env.local
 Add your **NEW** database URL:
 
 ```env
-DATABASE_URL=postgresql://user:pass@your-new-database.neon.tech/vrc_tuesday
-NEON_DATABASE_URL=postgresql://user:pass@your-new-database.neon.tech/vrc_tuesday
+DATABASE_URL=your_supabase_session_pooler_url
 ```
 
 ### 3. Automatic Schema Creation

@@ -5,7 +5,7 @@
 | Aspect | Original fribadminton | VRC Tuesday |
 |--------|----------------------|-------------|
 | **Location** | `d:\cursor\fribadminton\` | `d:\cursor\fribadminton-teams\` |
-| **Database** | Your existing Neon DB | **NEW separate Neon DB** |
+| **Database** | Your existing Friday DB | **NEW separate Supabase DB** |
 | **Table Prefix** | None | `team_` |
 | **Tables** | `tournaments`<br>`players`<br>`matches` | `team_tournaments`<br>`team_players`<br>`team_matches` |
 
@@ -90,7 +90,7 @@ DATABASE_URL=postgresql://new-vrc-tuesday-db...
 
 ## Quick Setup Checklist
 
-- [ ] Create NEW Neon database for VRC Tuesday
+- [ ] Create NEW Supabase project for VRC Tuesday
 - [ ] Copy connection string
 - [ ] Create `.env.local` in `fribadminton-teams` folder
 - [ ] Paste connection string
@@ -106,7 +106,7 @@ DATABASE_URL=postgresql://new-vrc-tuesday-db...
 
 ## Correct Setup
 
-✅ Two separate database projects in Neon  
+✅ Two separate database projects  
 ✅ Two separate .env.local files  
 ✅ Let each app create its own schema  
 ✅ Keep data completely isolated
